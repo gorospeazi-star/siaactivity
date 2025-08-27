@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Registrar - Enrollment</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 0;
+    background: #f3f4f6;
+    color: #1f2937;
+    display: flex;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    background: #1e3a8a;
+    color: white;
+    height: 100vh;
+    position: fixed;
+    top: 0; left: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: 20px;
+  }
+  .sidebar h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 1.2rem;
+  }
+  .sidebar button {
+    background: none;
+    border: none;
+    color: white;
+    padding: 14px 20px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+    transition: background .2s;
+  }
+  .sidebar button:hover {
+    background: #3749a3;
+  }
+
+  /* Main content shifts right */
+  .main-content {
+    margin-left: 220px;
+    flex: 1;
+  }
+
+  header {
+    background: #1e3a8a;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.1);
+  }
+
+  main {
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 20px;
+  }
+
+  .card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.06);
+    margin-bottom: 24px;
+  }
+
+  /* Hide sections by default */
+  .section { display: none; }
+</style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>Registrar</h2>
+    <button onclick="showSection('dashboard')">📊 Dashboard</button>
+    <button onclick="showSection('enroll')">📝 Enroll Student</button>
+    <button onclick="showSection('students')">👥 Current Students</button>
+    <button onclick="showSection('subjects')">📚 Assign Subject Load</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <header>
+      <div class="title">📝 Registrar — Enrollment</div>
+      <div><button id="btnLogout">Logout</button></div>
+    </header>
+
+    <main>
+      <!-- Dashboard -->
+      <div id="dashboard" class="section">
+        <div class="card">
+          <h2>Enrollment Overview</h2>
+          <canvas id="enrollmentChart" style="max-height:400px"></canvas>
+        </div>
+      </div>
+
+      <!-- Enroll Student -->
+      <div id="enroll" class="section">
+        <div class="card">
+          <h2>Enroll Student</h2>
+          <input id="enrollId" placeholder="Student ID (e.g. s001)" />
+          <input id="enrollName" placeholder="Full Name" />
+          <input id="enrollEmail" placeholder="Email" />
+          <select id="enrollCourse">
+            <option value="">Select Course</option>
+            <option>Computer Science</option>
+            <option>IT</option>
+            <option>Business</option>
+          </select>
+          <div style="display:flex;gap:10px; margin-top:10px;">
+            <button id="btnEnroll">Submit Enrollment</button>
+            <button id="btnClear">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Students -->
+      <div id="students" class="section">
+        <div class="card">
+          <h3>Current Students</h3>
+          <table id="enrollTable">
+            <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Course</th><th>Actions</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Assign Subject Load -->
+      <div id="subjects" class="section">
+        <div class="card">
+          <h3>Assign Subject Load</h3>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <select id="subjectStudentSelect"><option value="">Select Student</option></select>
+            <select id="subjectSelect">
+              <option value="">Select Subject</option>
+              <option>Math 101</option>
+              <option>English 101</option>
+              <option>Computer Programming</option>
+              <option>Database Systems</option>
+              <option>Business Management</option>
+            </select>
+            <button id="addSubjectBtn" style="background:#2563eb;color:white;">Add Subject</button>
+          </div>
+
+          <h3>Subject Loads</h3>
+          <table id="subjectTable">
+            <thead><tr><th>Student ID</th><th>Name</th><th>Subject</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // === keep your original JS ===
+
+  // Chart
+  let chart;
+  function updateChart(){
+    const ctx = document.getElementById('enrollmentChart').getContext('2d');
+    const courseCounts = {};
+    students.forEach(s=>{ courseCounts[s.course] = (courseCounts[s.course]||0)+1; });
+    const labels = Object.keys(courseCounts);
+    const data = Object.values(courseCounts);
+    if(chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: { labels, datasets:[{ label:'Enrolled Students', data, backgroundColor:'#2563eb' }] },
+      options:{ responsive:true, plugins:{ legend:{display:false} } }
+    });
+  }
+
+  // Sections
+  function showSection(id){
+    document.querySelectorAll('.section').forEach(sec=>sec.style.display='none');
+    document.getElementById(id).style.display='block';
+    if(id==='dashboard') updateChart();
+  }
+
+  if(localStorage.getItem('role') !== 'registrar') window.location.href = 'login.html';
+
+  const LS = {
+    get(k){ return JSON.parse(localStorage.getItem(k)||'null'); },
+    set(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+  };
+
+  let students = LS.get('students') || [];
+  let subjectLoads = LS.get('subjectLoads') || [];
+
+  function persist(){ LS.set('students', students); LS.set('subjectLoads', subjectLoads); }
+
+  document.getElementById('btnEnroll').addEventListener('click', ()=>{
+    const id = (document.getElementById('enrollId').value||'').trim();
+    const name = (document.getElementById('enrollName').value||'').trim();
+    const email = (document.getElementById('enrollEmail').value||'').trim();
+    const course = (document.getElementById('enrollCourse').value||'').trim();
+    if(!id || !name){ alert('ID and name required'); return; }
+    if(students.some(s=>s.id===id)){ alert('Student ID already exists'); return; }
+    students.push({id,name,email,course});
+    persist(); renderEnrollmentTable(); updateEnrollmentUI();
+    document.getElementById('enrollId').value=''; 
+    document.getElementById('enrollName').value=''; 
+    document.getElementById('enrollEmail').value=''; 
+    document.getElementById('enrollCourse').value='';
+    alert('Enrollment submitted — student can now login using ID as password.');
+  });
+
+  document.getElementById('btnClear').addEventListener('click', ()=>{
+    document.getElementById('enrollId').value=''; 
+    document.getElementById('enrollName').value=''; 
+    document.getElementById('enrollEmail').value=''; 
+    document.getElementById('enrollCourse').value='';
+  });
+
+  function renderEnrollmentTable(){
+    const tbody = document.querySelector('#enrollTable tbody');
+    tbody.innerHTML = '';
+    students.forEach(s=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${s.id}</td><td>${s.name}</td><td>${s.email||''}</td><td>${s.course||''}</td>
+        <td><button onclick="editStudent('${s.id}')">Edit</button> <button onclick="deleteStudent('${s.id}')">Delete</button></td>`;
+      tbody.appendChild(tr);
+    });
+    updateEnrollmentUI();
+  }
+
+  window.editStudent = (id)=>{
+    const s = students.find(x=>x.id===id); if(!s) return;
+    const name = prompt('Name', s.name); if(name===null) return;
+    const email = prompt('Email', s.email||''); if(email===null) return;
+    const course = prompt('Course', s.course||''); if(course===null) return;
+    s.name = name.trim(); s.email = email.trim(); s.course = course.trim();
+    persist(); renderEnrollmentTable();
+  };
+
+  window.deleteStudent = (id)=>{
+    if(!confirm('Delete student?')) return;
+    students = students.filter(s=>s.id!==id);
+    subjectLoads = subjectLoads.filter(sl=>sl.id!==id);
+    persist(); renderEnrollmentTable();
+  };
+
+  document.getElementById('addSubjectBtn').addEventListener('click', (e)=>{
+    e.preventDefault();
+    const sid = document.getElementById('subjectStudentSelect').value;
+    const subj = document.getElementById('subjectSelect').value;
+    if(!sid || !subj){ alert('Select both student and subject'); return; }
+    if(subjectLoads.some(sl=>sl.id===sid && sl.subject===subj)){ alert('Already assigned'); return; }
+    const s = students.find(x=>x.id===sid);
+    subjectLoads.push({id:s.id, name:s.name, subject:subj});
+    persist(); renderSubjectLoads(); updateEnrollmentUI();
+  });
+
+  function renderSubjectLoads(){
+    const tbody = document.querySelector('#subjectTable tbody'); tbody.innerHTML = '';
+    subjectLoads.forEach((sl,idx)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${sl.id}</td><td>${sl.name}</td><td>${sl.subject}</td>
+        <td><button onclick="removeSubjectLoad(${idx})">Remove</button></td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  window.removeSubjectLoad = (index)=>{
+    if(!confirm('Remove?')) return;
+    subjectLoads.splice(index,1); persist(); renderSubjectLoads(); updateEnrollmentUI();
+  };
+
+  function updateEnrollmentUI(){
+    const sel = document.getElementById('subjectStudentSelect');
+    sel.innerHTML = '<option value="">Select Student</option>';
+    students.forEach(s => sel.innerHTML += `<option value="${s.id}">${s.name} (${s.id})</option>`);
+  }
+
+  renderEnrollmentTable();
+  renderSubjectLoads();
+  updateEnrollmentUI();
+
+  document.getElementById('btnLogout').addEventListener('click', ()=>{
+    localStorage.removeItem('role'); localStorage.removeItem('currentUser');
+    window.location.href = 'login.html';
+  });
+
+  // Init: show dashboard by default
+  showSection('dashboard');
+
+  // Logout
+  function logout(){ localStorage.removeItem('role'); localStorage.removeItem('currentUser'); window.location.href='index.html'; }
+  document.getElementById('btnLogout').addEventListener('click', logout);
+</script>
+
+</body>
+</html>

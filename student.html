@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Student Portal</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 0;
+    background: #f3f4f6;
+    color: #1f2937;
+    display: flex;
+    flex-direction: row;
+    min-height: 100vh;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    background: #1e3a8a;
+    color: white;
+    height: 100vh;
+    position: fixed;
+    top: 0; left: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: 20px;
+    transition: transform 0.3s ease;
+    z-index: 1000;
+  }
+  .sidebar h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 1.2rem;
+  }
+  .sidebar button {
+    background: none;
+    border: none;
+    color: white;
+    padding: 14px 20px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+    transition: background 0.2s;
+  }
+  .sidebar button:hover {
+    background: #3749a3;
+  }
+
+  /* Main content */
+  .content {
+    margin-left: 220px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  header {
+    background: #1e3a8a;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.1);
+    flex-shrink: 0;
+  }
+
+  main {
+    max-width: 1000px;
+    margin: 30px auto;
+    padding: 20px;
+    flex: 1;
+  }
+
+  .card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.06);
+    margin-bottom: 24px;
+    overflow-x: auto;
+  }
+
+  /* Sections */
+  .section { display: none; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    min-width: 400px;
+  }
+  table th, table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+  }
+
+  /* Responsive: smaller screens */
+  @media screen and (max-width: 768px) {
+    body {
+      flex-direction: column;
+    }
+
+    .sidebar {
+      position: fixed;
+      width: 100%;
+      height: auto;
+      padding-top: 10px;
+      transform: translateY(-100%);
+    }
+
+    .sidebar.active {
+      transform: translateY(0);
+    }
+
+    .content {
+      margin-left: 0;
+      margin-top: 60px; /* height of header */
+    }
+
+    header {
+      flex-direction: row;
+      justify-content: space-between;
+    }
+
+    .menu-toggle {
+      display: block;
+      cursor: pointer;
+      font-size: 1.5rem;
+      color: white;
+    }
+
+    .card {
+      padding: 15px;
+    }
+
+    table {
+      font-size: 14px;
+      min-width: 0;
+    }
+  }
+</style>
+
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <h2>🎓 Student</h2>
+  <button onclick="showSection('dashboard')">📊 Dashboard</button>
+  <button onclick="showSection('grades')">📝 Grades</button>
+  <button onclick="showSection('lessons')">📂 Lessons</button>
+  <button onclick="showSection('billing')">📑 Billing</button>
+  <button onclick="showSection('library')">📖 Library</button>
+  <button id="btnLogout">🚪 Logout</button>
+</div>
+
+<!-- Main Content -->
+<div class="content">
+  <header>
+  <div class="menu-toggle" onclick="toggleSidebar()">☰</div>
+  <div>Student Portal</div>
+  <div id="welcome"></div>
+</header>
+
+
+  <main>
+    <!-- Dashboard -->
+    <div id="dashboard" class="section">
+      <div class="card">
+        <h3>Overview</h3>
+        <p>Welcome to your student portal. Use the sidebar to navigate through grades, lessons, billing, and library records.</p>
+      </div>
+    </div>
+
+    <!-- Grades -->
+    <div id="grades" class="section">
+      <div class="card">
+        <h3>Your Subjects & Grades</h3>
+        <table id="gradeTable">
+          <thead><tr><th>Subject</th><th>Grade</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Lessons -->
+    <div id="lessons" class="section">
+      <div class="card">
+        <h3>Lessons (LMS)</h3>
+        <ul id="lessonsList"></ul>
+      </div>
+    </div>
+
+    <!-- Billing -->
+    <div id="billing" class="section">
+      <div class="card">
+        <h3>Billing History</h3>
+        <table id="studentBilling">
+          <thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Library -->
+    <div id="library" class="section">
+      <div class="card">
+        <h3>Library Borrow History</h3>
+        <table id="studentLibHist">
+          <thead><tr><th>Book</th><th>Borrowed</th><th>Returned</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  if(localStorage.getItem('role') !== 'student') window.location.href='login.html';
+  const id = localStorage.getItem('currentUser');
+  const LS = { get(k){return JSON.parse(localStorage.getItem(k)||'null')}, set(k,v){localStorage.setItem(k,JSON.stringify(v))} };
+  const students = LS.get('students') || [];
+  const lessons = LS.get('lessons') || [];
+  const grades = LS.get('grades') || [];
+  const billing = LS.get('billing') || [];
+    const libHistory = JSON.parse(localStorage.getItem('libHistory') || '[]');
+
+  const subjectLoads = LS.get('subjectLoads') || [];
+
+  const me = students.find(s=>s.id===id);
+  document.getElementById('welcome').textContent = me ? `${me.name} (${me.id})` : id;
+
+  function loadGrades(){
+    const tbody = document.querySelector('#gradeTable tbody'); tbody.innerHTML = '';
+    const enrolled = subjectLoads.filter(sl=>sl.id===id);
+    if(enrolled.length===0){ tbody.innerHTML = '<tr><td colspan="2">No subjects enrolled</td></tr>'; return; }
+    enrolled.forEach(sl=>{
+      const g = grades.find(gr=>gr.id===sl.id && gr.subject===sl.subject);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${sl.subject}</td><td>${g?g.grade:'N/A'}</td>`; tbody.appendChild(tr);
+    });
+  }
+
+  function renderLessons(){
+    const ul = document.getElementById('lessonsList'); ul.innerHTML='';
+    lessons.forEach(l=>{
+      const li = document.createElement('li'); 
+      li.innerHTML = `<strong>${l.title}</strong> — ${l.content}`; 
+      ul.appendChild(li);
+    });
+  }
+
+  function renderStudentBilling(){
+    const tbody = document.querySelector('#studentBilling tbody'); tbody.innerHTML='';
+    billing.filter(b=>b.studentId===id).forEach(b=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${b.date}</td><td>${b.desc}</td><td>₱${(+b.amount).toLocaleString()}</td><td>${b.status}</td>`;
+      tbody.appendChild(tr);
+    });
+    if(!billing.some(b=>b.studentId===id)) tbody.innerHTML = '<tr><td colspan="4">No billing records</td></tr>';
+  }
+
+  function renderStudentLibHistory(){
+    const tbody = document.querySelector('#studentLibHist tbody'); tbody.innerHTML='';
+    libHistory.filter(h=>h.studentId===id).forEach(h=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${h.title}</td><td>${new Date(h.borrowedAt).toLocaleDateString()}</td><td>${h.returnedAt?new Date(h.returnedAt).toLocaleDateString():'-'}</td>`;
+      tbody.appendChild(tr);
+    });
+    if(!libHistory.some(h=>h.studentId===id)) tbody.innerHTML = '<tr><td colspan="3">No borrow history</td></tr>';
+  }
+
+  function showSection(sec){
+    document.querySelectorAll('.section').forEach(s=>s.style.display='none');
+    document.getElementById(sec).style.display='block';
+    if(sec==='grades') loadGrades();
+    if(sec==='lessons') renderLessons();
+    if(sec==='billing') renderStudentBilling();
+    if(sec==='library') renderStudentLibHistory();
+  }
+  // Borrow history table
+  function renderHistory(){
+    const tbody = document.querySelector('#historyTable tbody');
+    tbody.innerHTML = '';
+    const myHistory = libHistory.filter(h=>h.studentId === currentUser.id);
+    if(myHistory.length===0){
+      tbody.innerHTML = `<tr><td colspan="3">No records found</td></tr>`;
+      return;
+    }
+    myHistory.forEach(h=>{
+      const tr = document.createElement('tr');
+      const borrowedAt = new Date(h.borrowedAt).toLocaleString();
+      const returnedAt = h.returnedAt ? new Date(h.returnedAt).toLocaleString() : 'Not yet';
+      tr.innerHTML = `<td>${h.title}</td><td>${borrowedAt}</td><td>${returnedAt}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+  function toggleSidebar(){
+  document.querySelector('.sidebar').classList.toggle('active');
+}
+
+
+  // Default view
+  showSection('dashboard');
+
+  document.getElementById('btnLogout').addEventListener('click', ()=>{
+    localStorage.removeItem('role'); 
+    localStorage.removeItem('currentUser'); 
+    window.location.href='index.html';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Finance - Billing</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 0;
+    background: #f3f4f6;
+    color: #1f2937;
+    display: flex;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    background: #1e3a8a;
+    color: white;
+    height: 100vh;
+    position: fixed;
+    top: 0; left: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: 20px;
+  }
+  .sidebar h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 1.2rem;
+  }
+  .sidebar button {
+    background: none;
+    border: none;
+    color: white;
+    padding: 14px 20px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+    transition: background .2s;
+  }
+  .sidebar button:hover {
+    background: #3749a3;
+  }
+
+  /* Main content shifts right */
+  .main-content {
+    margin-left: 220px;
+    flex: 1;
+  }
+
+  header {
+    background: #1e3a8a;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.1);
+  }
+
+  main {
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 20px;
+  }
+
+  .card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.06);
+    margin-bottom: 24px;
+  }
+
+  /* Hide sections by default */
+  .section { display: none; }
+
+  input, select {
+    padding: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    width: 100%;
+    font-size: 14px;
+  }
+
+  button.action {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  #btnAddBill { background: #2563eb; color: white; }
+  #btnClear { background: #6b7280; color: white; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 10px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 14px;
+  }
+  th {
+    background: #f9fafb;
+    font-weight: 600;
+  }
+  tr:hover { background: #f3f4f6; }
+</style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>Finance</h2>
+    <button onclick="showSection('create')">➕ Create Billing Record</button>
+    <button onclick="showSection('records')">📑 All Billing Records</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <header>
+      <div class="title">💰 Finance — Billing</div>
+      <div><button id="btnLogout"></div>
+    </header>
+
+    <main>
+      <!-- Create Billing Record -->
+      <div id="create" class="section">
+        <div class="card">
+          <h2>Create Billing Record</h2>
+          <input id="billStudentId" placeholder="Student ID (e.g. s001)" />
+          <input id="billDesc" placeholder="Description" />
+          <input id="billAmount" type="number" placeholder="Amount (₱)" />
+          <select id="billStatus">
+            <option value="Unpaid">Unpaid</option>
+            <option value="Paid">Paid</option>
+          </select>
+          <input id="billDate" type="date" />
+          <div style="display:flex;gap:10px;margin-top:10px;">
+            <button id="btnAddBill" class="action">Add Record</button>
+            <button id="btnClear" class="action">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- All Billing Records -->
+      <div id="records" class="section">
+        <div class="card">
+          <h3>All Billing Records</h3>
+          <table id="billingTable">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script>
+  if(localStorage.getItem('role') !== 'finance') window.location.href = 'login.html';
+
+  const LS = { get:k=>JSON.parse(localStorage.getItem(k)||'null'), set:(k,v)=>localStorage.setItem(k,JSON.stringify(v)) };
+
+  let students = LS.get('students') || [];
+  let billing = LS.get('billing') || [];
+
+  function persist(){ LS.set('billing', billing); }
+
+  document.getElementById('btnAddBill').addEventListener('click', ()=>{
+    const sid = (document.getElementById('billStudentId').value||'').trim();
+    const desc = (document.getElementById('billDesc').value||'').trim();
+    const amount = parseFloat(document.getElementById('billAmount').value||'0');
+    const status = document.getElementById('billStatus').value;
+    const date = document.getElementById('billDate').value || new Date().toISOString().slice(0,10);
+
+    if(!sid || !desc || !amount){ alert('Fill Student ID, description and amount'); return; }
+    if(!students.some(s=>s.id===sid)){ if(!confirm('Student not found. Add bill anyway?')) return; }
+
+    billing.push({studentId:sid,date,desc,amount,status});
+    persist(); renderBilling();
+
+    ['billStudentId','billDesc','billAmount','billDate'].forEach(id=>document.getElementById(id).value='');
+  });
+
+  document.getElementById('btnClear').addEventListener('click', ()=>{
+    ['billStudentId','billDesc','billAmount','billDate'].forEach(id=>document.getElementById(id).value='');
+  });
+
+  function renderBilling(){
+    const tbody = document.querySelector('#billingTable tbody');
+    tbody.innerHTML = '';
+    billing.forEach(b=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${b.studentId}</td>
+        <td>${b.date}</td>
+        <td>${b.desc}</td>
+        <td>₱${(+b.amount).toLocaleString()}</td>
+        <td>${b.status}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  renderBilling();
+
+  function showSection(id){
+    document.querySelectorAll('.section').forEach(sec=>sec.style.display='none');
+    document.getElementById(id).style.display='block';
+  }
+
+  function logout(){
+    localStorage.removeItem('role');
+    localStorage.removeItem('currentUser');
+    window.location.href='index.html';
+  }
+
+  document.getElementById('btnLogout').addEventListener('click', logout);
+
+  // Default view
+  showSection('create');
+</script>
+</body>
+</html>

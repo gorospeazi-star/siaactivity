@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Teacher - Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 0;
+    background: #f3f4f6;
+    color: #1f2937;
+    display: flex;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    background: #1e3a8a;
+    color: white;
+    height: 100vh;
+    position: fixed;
+    top: 0; left: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: 20px;
+  }
+  .sidebar h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 1.2rem;
+  }
+  .sidebar button {
+    background: none;
+    border: none;
+    color: white;
+    padding: 14px 20px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+    transition: background .2s;
+  }
+  .sidebar button:hover {
+    background: #3749a3;
+  }
+
+  /* Main content shifts right */
+  .main-content {
+    margin-left: 220px;
+    flex: 1;
+  }
+
+  header {
+    background: #1e3a8a;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.1);
+  }
+
+  main {
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 20px;
+  }
+
+  .card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.06);
+    margin-bottom: 24px;
+  }
+
+  .section { display: none; }
+</style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>Teacher</h2>
+    <button onclick="showSection('dashboard')">📊 Dashboard</button>
+    <button onclick="showSection('students')">👥 My Students</button>
+    <button onclick="showSection('lessons')">📂 Lessons</button>
+    <button onclick="showSection('grades')">📝 Grades</button>
+    <button onclick="showSection('subjects')">📚 Subject Loads</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <header>
+      <div class="title">👨‍🏫 Teacher — Dashboard</div>
+      <div><button id="btnLogout">Logout</button></div>
+    </header>
+
+    <main>
+      <!-- Dashboard -->
+      <div id="dashboard" class="section">
+        <div class="card">
+          <h2>Overview</h2>
+          <canvas id="teacherChart" style="max-height:400px"></canvas>
+        </div>
+      </div>
+
+      <!-- Students -->
+      <div id="students" class="section">
+        <div class="card">
+          <h2>My Students</h2>
+          <table id="teacherStudentsTable">
+            <thead><tr><th>ID</th><th>Name</th><th>Course</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Lessons -->
+      <div id="lessons" class="section">
+        <div class="card">
+          <h2>Upload Lessons</h2>
+          <input id="lessonTitle" placeholder="Lesson Title"/>
+          <input id="lessonFile" type="file"/>
+          <button id="btnUploadLesson">Upload</button>
+          <h3>My Lessons</h3>
+          <ul id="lessonList"></ul>
+        </div>
+      </div>
+
+      <!-- Grades -->
+      <div id="grades" class="section">
+        <div class="card">
+          <h2>Manage Grades</h2>
+          <select id="gradeStudentSelect"><option value="">Select Student</option></select>
+          <input id="gradeInput" placeholder="Enter Grade"/>
+          <button id="btnSaveGrade">Save Grade</button>
+          <h3>Grades Record</h3>
+          <table id="gradesTable">
+            <thead><tr><th>Student</th><th>Grade</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Subject Loads -->
+      <div id="subjects" class="section">
+        <div class="card">
+          <h2>My Subject Loads</h2>
+          <ul id="teacherSubjects"></ul>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // === JS Logic for Teacher ===
+
+  if(localStorage.getItem('role') !== 'teacher') window.location.href = 'login.html';
+
+  const LS = {
+    get(k){ return JSON.parse(localStorage.getItem(k)||'null'); },
+    set(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+  };
+
+  let students = LS.get('students') || [];
+  let subjectLoads = LS.get('subjectLoads') || [];
+  let lessons = LS.get('lessons') || [];
+  let grades = LS.get('grades') || [];
+
+  function persist(){ 
+    LS.set('lessons', lessons); 
+    LS.set('grades', grades);
+  }
+
+  // Chart
+  let chart;
+  function updateChart(){
+    const ctx = document.getElementById('teacherChart').getContext('2d');
+    const subjectCounts = {};
+    subjectLoads.forEach(sl=>{ subjectCounts[sl.subject] = (subjectCounts[sl.subject]||0)+1; });
+    const labels = Object.keys(subjectCounts);
+    const data = Object.values(subjectCounts);
+    if(chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: { labels, datasets:[{ label:'Students per Subject', data, backgroundColor:'#2563eb' }] },
+      options:{ responsive:true, plugins:{ legend:{display:false} } }
+    });
+  }
+
+  // Sections
+  function showSection(id){
+    document.querySelectorAll('.section').forEach(sec=>sec.style.display='none');
+    document.getElementById(id).style.display='block';
+    if(id==='dashboard') updateChart();
+  }
+
+  // Students
+  function renderStudents(){
+    const tbody = document.querySelector('#teacherStudentsTable tbody');
+    tbody.innerHTML = '';
+    students.forEach(s=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${s.id}</td><td>${s.name}</td><td>${s.course||''}</td>`;
+      tbody.appendChild(tr);
+    });
+    // Fill grade select
+    const sel = document.getElementById('gradeStudentSelect');
+    sel.innerHTML = '<option value="">Select Student</option>';
+    students.forEach(s => sel.innerHTML += `<option value="${s.id}">${s.name}</option>`);
+  }
+
+  // Lessons
+  document.getElementById('btnUploadLesson').addEventListener('click', ()=>{
+    const title = document.getElementById('lessonTitle').value.trim();
+    if(!title){ alert('Enter lesson title'); return; }
+    lessons.push({title});
+    persist(); renderLessons();
+    document.getElementById('lessonTitle').value='';
+  });
+
+  function renderLessons(){
+    const ul = document.getElementById('lessonList');
+    ul.innerHTML = '';
+    lessons.forEach((l,idx)=>{
+      const li = document.createElement('li');
+      li.textContent = l.title;
+      li.innerHTML += ` <button onclick="deleteLesson(${idx})">Delete</button>`;
+      ul.appendChild(li);
+    });
+  }
+  window.deleteLesson = (idx)=>{ lessons.splice(idx,1); persist(); renderLessons(); };
+
+  // Grades
+  document.getElementById('btnSaveGrade').addEventListener('click', ()=>{
+    const sid = document.getElementById('gradeStudentSelect').value;
+    const grade = document.getElementById('gradeInput').value.trim();
+    if(!sid || !grade){ alert('Select student and enter grade'); return; }
+    const s = students.find(x=>x.id===sid);
+    const existing = grades.find(g=>g.id===sid);
+    if(existing) existing.grade = grade; else grades.push({id:sid, name:s.name, grade});
+    persist(); renderGrades();
+    document.getElementById('gradeInput').value='';
+  });
+
+  function renderGrades(){
+    const tbody = document.querySelector('#gradesTable tbody');
+    tbody.innerHTML = '';
+    grades.forEach(g=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${g.name}</td><td>${g.grade}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Subject Loads
+  function renderSubjects(){
+    const ul = document.getElementById('teacherSubjects');
+    ul.innerHTML = '';
+    subjectLoads.forEach(sl=>{
+      const li = document.createElement('li');
+      li.textContent = `${sl.name} — ${sl.subject}`;
+      ul.appendChild(li);
+    });
+  }
+
+  // Init
+  renderStudents();
+  renderLessons();
+  renderGrades();
+  renderSubjects();
+  showSection('dashboard');
+
+  // Logout
+  function logout(){ localStorage.removeItem('role'); localStorage.removeItem('currentUser'); window.location.href='index.html'; }
+  document.getElementById('btnLogout').addEventListener('click', logout);
+</script>
+
+</body>
+</html>

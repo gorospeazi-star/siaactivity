@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Login - School</title>
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --primary-dark: #162d6d;
+    --error: #dc2626;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --bg: #f3f4f6;
+    --radius: 12px;
+    --transition: 0.3s ease;
+  }
+
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+  }
+
+  .box {
+    background: #fff;
+    padding: 2.5rem 2rem;
+    border-radius: var(--radius);
+    box-shadow: 0 6px 20px rgba(0,0,0,.08);
+    width: 100%;
+    max-width: 380px;
+    animation: fadeIn 0.5s ease;
+    text-align: center;
+  }
+
+  .logo {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    background: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: bold;
+    font-size: 1.4rem;
+    box-shadow: 0 4px 10px rgba(0,0,0,.15);
+  }
+
+  h2 {
+    margin-bottom: 2rem;
+    font-size: 1.6rem;
+    color: var(--primary);
+    letter-spacing: -0.5px;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 1.2rem;
+    text-align: left;
+  }
+
+  label {
+    font-size: 0.9rem;
+    margin-bottom: 0.4rem;
+    color: var(--muted);
+  }
+
+  input {
+    width: 90%;
+    padding: 0.9rem;
+    border: 1px solid #d1d5db;
+    border-radius: var(--radius);
+    font-size: 1rem;
+    transition: border var(--transition), box-shadow var(--transition);
+  }
+
+  input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(30,58,138,0.2);
+  }
+
+  button {
+    width: 100%;
+    padding: 0.9rem;
+    margin-top: 0.5rem;
+    background: var(--primary);
+    color: #fff;
+    border: 0;
+    border-radius: var(--radius);
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--transition), transform var(--transition);
+  }
+
+  button:hover {
+    background: var(--primary-dark);
+    transform: translateY(-2px);
+  }
+
+  .note {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 1.5rem;
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  .err {
+    color: var(--error);
+    text-align: center;
+    margin-top: 0.8rem;
+    font-size: 0.9rem;
+  }
+
+  @keyframes fadeIn {
+    from {opacity: 0; transform: translateY(10px);}
+    to {opacity: 1; transform: translateY(0);}
+  }
+  .logo {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  margin: 0 auto 1rem;
+  box-shadow: 0 4px 10px rgba(0,0,0,.15);
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
+}
+
+  
+</style>
+</head>
+<body>
+  <div class="box">
+    <!-- You can replace the text "S" with your school logo (use <img src="logo.png">) -->
+    <div class="logo">
+  <img src="logo.png" alt="School Logo">
+</div>
+
+    <h2>Login Portal</h2>
+    <div class="input-group">
+      <label for="username">Username</label>
+      <input id="username" placeholder="e.g. teacher, registrar, student123" />
+    </div>
+    <div class="input-group">
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="Enter your password" />
+    </div>
+    <button id="btnLogin">Login</button>
+    <div class="err" id="err"></div>
+    <div class="note">
+      <strong>Staff:</strong> librarian/librarian, registrar/registrar, finance/finance, teacher/teacher.<br/>
+      <strong>Students:</strong> username = studentID, password = same studentID (must be enrolled first).
+    </div>
+  </div>
+
+<script>
+  document.getElementById('btnLogin').addEventListener('click', ()=>{
+    const u = (document.getElementById('username').value||'').trim();
+    const p = (document.getElementById('password').value||'').trim();
+    const err = document.getElementById('err');
+    err.textContent = '';
+
+    const accounts = {
+      librarian:{role:'librarian',pass:'librarian',page:'librarian.html'},
+      registrar:{role:'registrar',pass:'registrar',page:'registrar.html'},
+      finance:{role:'finance',pass:'finance',page:'finance.html'},
+      teacher:{role:'teacher',pass:'teacher',page:'teacher.html'}
+    };
+
+    if(accounts[u] && accounts[u].pass === p){
+      localStorage.setItem('role', accounts[u].role);
+      localStorage.setItem('currentUser', u);
+      window.location.href = accounts[u].page;
+      return;
+    }
+
+    // Student login: username = studentID, password = studentID
+    const students = JSON.parse(localStorage.getItem('students')||'[]');
+    const found = students.find(s => s.id === u && p === u);
+    if(found){
+      localStorage.setItem('role','student');
+      localStorage.setItem('currentUser', u);
+      window.location.href = 'student.html';
+      return;
+    }
+
+    err.textContent = 'Invalid credentials or student not enrolled yet.';
+  });
+
+  // initialize base data if not present (safe defaults)
+  if(!localStorage.getItem('libBooks')){
+    const defaultBooks = [
+      {id:'B001', title:'Intro to Programming', available:true},
+      {id:'B002', title:'Database Systems', available:true},
+      {id:'B003', title:'Networking Basics', available:true},
+      {id:'B004', title:'Business Management', available:true}
+    ];
+    localStorage.setItem('libBooks', JSON.stringify(defaultBooks));
+  }
+  if(!localStorage.getItem('students')) localStorage.setItem('students', JSON.stringify([]));
+  if(!localStorage.getItem('lessons')) localStorage.setItem('lessons', JSON.stringify([]));
+  if(!localStorage.getItem('libHistory')) localStorage.setItem('libHistory', JSON.stringify([]));
+  if(!localStorage.getItem('billing')) localStorage.setItem('billing', JSON.stringify([]));
+  if(!localStorage.getItem('subjectLoads')) localStorage.setItem('subjectLoads', JSON.stringify([]));
+  if(!localStorage.getItem('grades')) localStorage.setItem('grades', JSON.stringify([]));
+</script>
+</body>
+</html>

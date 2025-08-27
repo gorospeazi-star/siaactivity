@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Librarian - Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    margin: 0;
+    background: #f3f4f6;
+    color: #1f2937;
+    display: flex;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    background: #1e3a8a;
+    color: white;
+    height: 100vh;
+    position: fixed;
+    top: 0; left: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: 20px;
+  }
+  .sidebar h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 1.2rem;
+  }
+  .sidebar button {
+    background: none;
+    border: none;
+    color: white;
+    padding: 14px 20px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+    transition: background .2s;
+  }
+  .sidebar button:hover {
+    background: #3749a3;
+  }
+
+  /* Main content */
+  .main-content {
+    margin-left: 220px;
+    flex: 1;
+  }
+
+  header {
+    background: #1e3a8a;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.1);
+  }
+
+  main {
+    max-width: 1000px;
+    margin: 30px auto;
+    padding: 20px;
+  }
+
+  .card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.06);
+    margin-bottom: 24px;
+  }
+
+  /* Sections */
+  .section { display: none; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+  table th, table td {
+    border: 1px solid #ddd;
+    padding: 8px;
+  }
+</style>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>Librarian</h2>
+    <button onclick="showSection('dashboard')">📊 Dashboard</button>
+    <button onclick="showSection('books')">📚 Manage Books</button>
+    <button onclick="showSection('borrowed')">📖 Borrowed Books</button>
+    <button onclick="showSection('students')">👥 Student Records</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+
+  <!-- Main content -->
+  <div class="main-content">
+    <header>
+      <div class="title">📚 Librarian — Dashboard</div>
+      <div><button id="btnLogout">Logout</button></div>
+    </header>
+
+    <main>
+      <!-- Dashboard -->
+      <div id="dashboard" class="section">
+        <div class="card">
+          <h2>Library Overview</h2>
+          <canvas id="libraryChart" style="max-height:400px"></canvas>
+        </div>
+      </div>
+
+      <!-- Manage Books -->
+      <div id="books" class="section">
+        <div class="card">
+          <h2>Manage Books</h2>
+          <input id="bookId" placeholder="Book ID"/>
+          <input id="bookTitle" placeholder="Title"/>
+          <input id="bookAuthor" placeholder="Author"/>
+          <button id="btnAddBook">Add Book</button>
+          <table id="bookTable">
+            <thead><tr><th>ID</th><th>Title</th><th>Author</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Borrowed Books -->
+      <div id="borrowed" class="section">
+        <div class="card">
+          <h2>Borrowed Books</h2>
+          <select id="borrowStudent"></select>
+          <select id="borrowBook"></select>
+          <button id="btnBorrow">Borrow</button>
+          <table id="borrowTable">
+            <thead><tr><th>Student</th><th>Book</th><th>Action</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Student Records -->
+      <div id="students" class="section">
+        <div class="card">
+          <h2>Students with Borrowed Books</h2>
+          <table id="studentTable">
+            <thead><tr><th>ID</th><th>Name</th><th>Books Borrowed</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  if(localStorage.getItem('role') !== 'librarian') window.location.href = 'login.html';
+
+  const LS = {
+    get(k){ return JSON.parse(localStorage.getItem(k)||'null'); },
+    set(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+  };
+
+  let books = LS.get('books') || [];
+  let borrowed = LS.get('borrowed') || [];
+  let students = LS.get('students') || [];
+  let libHistory = LS.get('libHistory') || []; // ✅ added history
+
+  function persist(){ 
+    LS.set('books', books); 
+    LS.set('borrowed', borrowed); 
+    LS.set('libHistory', libHistory); // ✅ save history too
+  }
+
+  // Sections
+  function showSection(id){
+    document.querySelectorAll('.section').forEach(sec=>sec.style.display='none');
+    document.getElementById(id).style.display='block';
+    if(id==='dashboard') updateChart();
+    if(id==='borrowed') updateBorrowUI();
+    if(id==='students') renderStudentTable();
+  }
+
+  // Books
+  document.getElementById('btnAddBook').addEventListener('click', ()=>{
+    const id = bookId.value.trim(), title = bookTitle.value.trim(), author = bookAuthor.value.trim();
+    if(!id || !title){ alert('ID and Title required'); return; }
+    if(books.some(b=>b.id===id)){ alert('Book exists'); return; }
+    books.push({id,title,author}); persist(); renderBooks();
+    bookId.value=bookTitle.value=bookAuthor.value='';
+  });
+
+  function renderBooks(){
+    const tbody = document.querySelector('#bookTable tbody');
+    tbody.innerHTML='';
+    books.forEach(b=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${b.id}</td><td>${b.title}</td><td>${b.author}</td>
+        <td><button onclick="deleteBook('${b.id}')">Delete</button></td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  window.deleteBook=id=>{
+    books=books.filter(b=>b.id!==id);
+    borrowed=borrowed.filter(br=>br.bookId!==id);
+    persist(); renderBooks(); renderBorrowed();
+  };
+
+  // Borrowed
+  document.getElementById('btnBorrow').addEventListener('click', ()=>{
+    const sid=borrowStudent.value, bid=borrowBook.value;
+    if(!sid||!bid){ alert('Select student and book'); return; }
+    if(borrowed.some(br=>br.studentId===sid && br.bookId===bid)){ alert('Already borrowed'); return; }
+
+    const stu=students.find(s=>s.id===sid), bk=books.find(b=>b.id===bid);
+
+    borrowed.push({studentId:sid, studentName:stu.name, bookId:bid, bookTitle:bk.title});
+
+    // ✅ add to history
+    libHistory.push({
+      studentId: sid,
+      studentName: stu.name,
+      title: bk.title,
+      borrowedAt: Date.now(),
+      returnedAt: null
+    });
+
+    persist(); renderBorrowed(); renderStudentTable();
+  });
+
+  function renderBorrowed(){
+    const tbody=document.querySelector('#borrowTable tbody'); tbody.innerHTML='';
+    borrowed.forEach((br,idx)=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${br.studentName}</td><td>${br.bookTitle}</td>
+        <td><button onclick="returnBook(${idx})">Return</button></td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ✅ update history when returning
+  window.returnBook=i=>{
+    const br=borrowed[i];
+    // find in history
+    const hist = libHistory.find(h => h.studentId===br.studentId && h.title===br.bookTitle && h.returnedAt===null);
+    if(hist) hist.returnedAt = Date.now();
+
+    borrowed.splice(i,1); 
+    persist(); 
+    renderBorrowed(); 
+    renderStudentTable();
+  };
+
+  function updateBorrowUI(){
+    borrowStudent.innerHTML='<option value="">Select Student</option>';
+    students.forEach(s=> borrowStudent.innerHTML+=`<option value="${s.id}">${s.name}</option>`);
+    borrowBook.innerHTML='<option value="">Select Book</option>';
+    books.forEach(b=> borrowBook.innerHTML+=`<option value="${b.id}">${b.title}</option>`);
+  }
+
+  // Students Borrowed Overview
+  function renderStudentTable(){
+    const tbody=document.querySelector('#studentTable tbody'); tbody.innerHTML='';
+    students.forEach(s=>{
+      const booksBorrowed=borrowed.filter(br=>br.studentId===s.id).map(br=>br.bookTitle).join(', ');
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td>${s.id}</td><td>${s.name}</td><td>${booksBorrowed||'-'}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Chart
+  let chart;
+  function updateChart(){
+    const ctx=document.getElementById('libraryChart').getContext('2d');
+    const counts={}; borrowed.forEach(br=>{counts[br.bookTitle]=(counts[br.bookTitle]||0)+1;});
+    if(chart) chart.destroy();
+    chart=new Chart(ctx,{type:'bar', data:{labels:Object.keys(counts), datasets:[{data:Object.values(counts), label:'Borrow Count', backgroundColor:'#2563eb'}]}, options:{plugins:{legend:{display:false}}}});
+  }
+
+  // Init
+  renderBooks(); renderBorrowed(); renderStudentTable(); updateBorrowUI();
+  showSection('dashboard');
+
+  function logout(){ localStorage.removeItem('role'); localStorage.removeItem('currentUser'); window.location.href='index.html'; }
+  document.getElementById('btnLogout').addEventListener('click', logout);
+</script>
+
+</body>
+</html>
